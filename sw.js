@@ -1,5 +1,5 @@
 /* Studio Matemática — cache básico do app shell para PWA. */
-const CACHE_NAME = 'studio-matematica-shell-v1';
+const CACHE_NAME = 'studio-matematica-shell-v2';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
