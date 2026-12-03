@@ -1,5 +1,5 @@
 /* Studio Matemática — cache básico do app shell para PWA. */
-const CACHE_NAME = 'studio-matematica-shell-v2';
+const CACHE_NAME = 'studio-matematica-shell-v4';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -12,7 +12,10 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
+    const response = await fetch('./exams/assets.json', { cache: 'reload' });
+    if (!response.ok) throw new Error('Não foi possível carregar a lista de questões.');
+    const images = await response.json();
+    await cache.addAll([...APP_SHELL, ...images]);
     await self.skipWaiting();
   })());
 });
@@ -48,12 +51,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
     if (cached) return cached;
     try {
       const fresh = await fetch(request);
       if (fresh && fresh.ok) {
-        const cache = await caches.open(CACHE_NAME);
         await cache.put(request, fresh.clone());
       }
       return fresh;
