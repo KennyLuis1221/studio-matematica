@@ -1,7 +1,7 @@
 /* Studio Matemática — cache básico do app shell para PWA. */
-const CACHE_NAME = 'studio-matematica-shell-v4';
+const CACHE_NAME = 'studio-matematica-shell-v5';
 const APP_SHELL = [
-  './index.html',
+  './index.html', './vendor/supabase-2.49.8.js', './vendor/591.supabase.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(CACHE_NAME);
       try {
         const fresh = await fetch(request);
-        if (fresh && fresh.ok) await cache.put('./index.html', fresh.clone());
+        if (fresh && fresh.ok) await cache.put('./index.html', './vendor/supabase-2.49.8.js', './vendor/591.supabase.js', fresh.clone());
         return fresh;
       } catch (error) {
         return (await cache.match('./index.html')) || Response.error();
