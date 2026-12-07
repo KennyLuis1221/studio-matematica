@@ -1538,7 +1538,6 @@ function dateKey(d){
   return `${y}-${m}-${day}`;
 }
 function todayStr(){ return dateKey(new Date()); }
-function parseDateKey(k){ const [y,m,d]=k.split('-').map(Number); return new Date(y,m-1,d); }
 function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 function startOfWeek(d){ const x=new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-x.getDay()); return x; }
 function fmtBytes(n){ if(!n && n!==0) return ''; if(n<1024) return n+' B'; if(n<1048576) return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
@@ -3006,7 +3005,6 @@ updateStorageStatus=function(){
     return STATE[V6_PLAN_KEY][studentId];
   }
 
-  function isContentInStudentPlan(studentId,contentId){ return !!studentPlanMap(studentId)[contentId]; }
 
   function studentPlanStats(studentId){
     const plan=studentPlanMap(studentId);
@@ -3095,7 +3093,7 @@ updateStorageStatus=function(){
   };
 
   window.toggleStudentPlanFolder=function(folderId,checked){
-    document.querySelectorAll(`.plan-check[data-folder-id="${v842Esc(folderId)}"]`).forEach(x=>x.checked=checked);
+    document.querySelectorAll(`.plan-check[data-folder-id="${CSS.escape(folderId)}"]`).forEach(x=>x.checked=checked);
     updateStudentPlanCounter();
   };
 
@@ -3113,22 +3111,10 @@ updateStorageStatus=function(){
     STATE[V6_PLAN_KEY][studentId]=selected;
     await saveState();
     const s=studentById(studentId);
-    toast(`Plano de ${v842Esc(s?s.name:'aluno')} atualizado · ${Object.keys(selected).length} conteúdo${Object.keys(selected).length===1?'':'s'}`);
+    toast(`Plano de ${s?s.name:'aluno'} atualizado · ${Object.keys(selected).length} conteúdo${Object.keys(selected).length===1?'':'s'}`);
     closeModal(); render();
   };
 
-  window.manualGradeEvaluation=async function(attemptId,questionId,isCorrect,evalId){
-    const found=v842FindEvaluation(evalId);if(!found)return;const attempts=storageMode==='cloud'?V842_CLOUD_TEACHER_ATTEMPTS:(STATE.evaluationAttempts||[]);const a=attempts.find(x=>x.id===attemptId);if(!a)return;
-    const answers=v842Clone(a.answers||{});answers.__manualGrades=answers.__manualGrades||{};answers.__manualGrades[questionId]=!!isCorrect;
-    let correct=0,total=(found.evaluation.questions||[]).length;
-    (found.evaluation.questions||[]).forEach(q=>{if((q.type||'objective')==='discursive'){if(answers.__manualGrades[q.id]===true)correct++;}else{const raw=answers[q.id];const given=raw&&typeof raw==='object'?raw.text:raw;if(v842AnswerMatches(q,given??''))correct++;}});
-    const allDisc=(found.evaluation.questions||[]).filter(q=>(q.type||'objective')==='discursive').every(q=>Object.prototype.hasOwnProperty.call(answers.__manualGrades,q.id));
-    if(storageMode==='cloud'){
-      const {error}=await supabaseClient.from('content_evaluation_attempts').update({answers,correct_count:correct,total_questions:total,score_percent:total?correct/total*100:0,status:allDisc?'submitted':'awaiting_review'}).eq('id',attemptId);
-      if(error){toast('Não foi possível salvar a correção: '+error.message);return;}await v842LoadTeacherData(true);
-    }else{Object.assign(a,{answers,correctCount:correct,totalQuestions:total,scorePercent:total?correct/total*100:0,status:allDisc?'submitted':'awaiting_review'});await saveState();}
-    toast(allDisc?'Correção manual concluída':'Correção salva');openEvaluationResults(studentById(attemptStudentId(a))?.id||a.studentId,evalId);
-  };
 
   profileContent=function(s){
     const map=(STATE.studentContent&&STATE.studentContent[s.id])||{};
@@ -3373,7 +3359,7 @@ updateStorageStatus=function(){
   };
   window.updateStudentFlashPlanCount=function(){const x=[...document.querySelectorAll('.fc-plan-check')],n=x.filter(i=>i.checked).length,e=document.getElementById('fc-plan-count');if(e)e.textContent=`${n} de ${x.length}`;};
   window.toggleStudentFlashPlanAll=function(v){document.querySelectorAll('.fc-plan-check').forEach(x=>x.checked=v);updateStudentFlashPlanCount();};
-  window.toggleStudentFlashPlanCategory=function(catId,v){document.querySelectorAll(`.fc-plan-check[data-cat-id="${v842Esc(catId)}"]`).forEach(x=>x.checked=v);updateStudentFlashPlanCount();};
+  window.toggleStudentFlashPlanCategory=function(catId,v){document.querySelectorAll(`.fc-plan-check[data-cat-id="${CSS.escape(catId)}"]`).forEach(x=>x.checked=v);updateStudentFlashPlanCount();};
   window.filterStudentFlashPlan=function(v){const q=fcNorm(v);document.querySelectorAll('.fc-plan-option').forEach(el=>el.style.display=!q||(el.dataset.search||'').includes(q)?'flex':'none');document.querySelectorAll('.fc-plan-category').forEach(cat=>{const opts=[...cat.querySelectorAll('.fc-plan-option')],visible=opts.some(x=>x.style.display!=='none');cat.style.display=(!q||(cat.dataset.search||'').includes(q)||visible)?'block':'none';});};
   window.saveStudentFlashcardPlan=async function(studentId){const plan={};document.querySelectorAll('.fc-plan-check').forEach(x=>{if(x.checked)plan[x.dataset.deckId]=true;});STATE.studentFlashcardPlan[studentId]=plan;await saveState();closeModal();render();toast(`Flashcards liberados · ${Object.keys(plan).length} tema${Object.keys(plan).length===1?'':'s'}`);};
 
@@ -4191,7 +4177,6 @@ updateStorageStatus=function(){
 <script>
 /* Studio Matemática v8.4.2 · materiais acessados + avaliações discursivas por conteúdo */
 (function(){
-  const V842_COOLDOWN_MS=24*60*60*1000;
   let V842_TEACHER_TABS={};
   let V842_STUDENT_TABS={};
   let V842_EDITOR_QUESTIONS=[];
@@ -4532,15 +4517,6 @@ updateStorageStatus=function(){
   }
   function v842InProgress(attempts){
     return attempts.find(a=>v842AttemptStatus(a)==='in_progress')||null;
-  }
-  function v842CooldownRemaining(last){
-    if(!last||!v842SubmittedAt(last))return 0;
-    return Math.max(0,V842_COOLDOWN_MS-(Date.now()-new Date(v842SubmittedAt(last)).getTime()));
-  }
-  function v842HumanRemaining(ms){
-    if(ms<=0)return '';
-    const totalMin=Math.ceil(ms/60000),h=Math.floor(totalMin/60),m=totalMin%60;
-    return h>0?`${h}h ${m}min`:`${m}min`;
   }
   function v842EvalCardStatus(studentId,ev){
     const attempts=v842AttemptsForStudent(studentId,ev.id);
