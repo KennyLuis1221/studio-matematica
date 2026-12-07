@@ -2364,7 +2364,7 @@ function viewFolderDetail(f){
 function openFolderForm(){
   document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this) closeModal()"><div class="modal-box" style="max-width:400px;"><div style="font-weight:600;font-size:17px;margin-bottom:16px;" class="display">Nova pasta</div><label class="field-label">Nome da pasta</label><input id="folder-name" type="text" placeholder="Ex: Matemática ENEM"><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-primary" onclick="saveFolder()">Criar</button></div></div></div>`;
 }
-async function saveFolder(){ const name=document.getElementById('folder-name').value.trim(); if(!name){toast('Informe um nome');return;} STATE.folders.push({id:uid(),name,contents:[]}); await saveState();toast('Pasta criada');closeModal();render(); }
+async function saveFolder(){ const name=document.getElementById('folder-name').value.trim(); if(!name){toast('Informe um nome');return;} const folder={id:uid(),name,contents:[]}; STATE.folders.push(folder); if(!await saveState()){STATE.folders=STATE.folders.filter(f=>f.id!==folder.id);return;}toast('Pasta criada');closeModal();render(); }
 async function removeCloudPaths(paths){
   if(storageMode==='cloud' && supabaseClient && paths.length){
     const {error}=await supabaseClient.storage.from('materiais').remove(paths);
@@ -2485,9 +2485,9 @@ async function importBackupFile(input){
     const parsed=JSON.parse(await file.text()); const incoming=parsed.state||parsed;
     if(!incoming || !Array.isArray(incoming.students) || !Array.isArray(incoming.folders)) throw new Error('Formato de backup inválido');
     confirmAction('Restaurar este backup substituirá os dados atuais deste painel. Deseja continuar?',async()=>{
-      const localPassword=STATE.password; STATE=Object.assign({password:localPassword,students:[],events:[],tasks:[],folders:[],studentContent:{}},incoming);
+      const previous=STATE, localPassword=STATE.password; STATE=Object.assign({password:localPassword,students:[],events:[],tasks:[],folders:[],studentContent:{}},incoming);
       if(storageMode==='cloud') STATE.password=localPassword;
-      normalizeState(); await saveState(); toast('Backup restaurado'); navigate('dashboard');
+      normalizeState(); if(!await saveState()){STATE=previous;return;} toast('Backup restaurado'); navigate('dashboard');
     });
   }catch(e){toast('Não foi possível importar: '+e.message);} finally{input.value='';}
 }
@@ -4695,14 +4695,14 @@ updateStorageStatus=function(){
       <div class="modal-box" style="max-width:760px;">
         <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;">
           <div><div class="display" style="font-size:20px;font-weight:600;">${v842Esc(ev.title)}</div><div style="font-size:12.5px;color:var(--text-soft);margin-top:3px;">Sem tempo · responda às questões</div></div>
-          <button class="btn btn-ghost btn-sm" onclick="closeModal();V842_EVAL_SESSION=null">Salvar e sair</button>
+          <button class="btn btn-ghost btn-sm" onclick="saveAndCloseEvaluation()">Salvar e sair</button>
         </div>
         <div class="security-note" style="margin-top:13px;">As respostas são salvas enquanto você faz. Se sair antes de terminar, poderá continuar depois.</div>
         <div style="margin-top:14px;">
           ${qs.map((q,i)=>{const type=q.type||'objective',saved=s.answers[q.id],text=typeof saved==='object'?(saved.text||''):(saved||'');return `<div class="evaluation-question-editor"><div style="font-weight:700;margin-bottom:7px;">Questão ${i+1} <span class="badge ${type==='discursive'?'badge-gold':'badge-sage'}">${type==='discursive'?'Discursiva':'Objetiva'}</span></div><div style="font-size:14px;line-height:1.55;margin-bottom:10px;">${v842Esc(q.prompt)}</div>${q.imageData?`<img src="${evaluationImage(q.imageData)}" style="max-width:100%;max-height:360px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;">`:''}${type==='objective'?`<div style="display:grid;gap:7px;">${(q.options||[]).map((opt,j)=>{const letter=String.fromCharCode(65+j);return `<label class="exam-option ${text===letter?'selected':''}"><input type="radio" name="eval-${q.id}" ${text===letter?'checked':''} onchange="queueContentEvaluationDraft(${handlerString(q.id)},${handlerString(letter)})"><b>${letter})</b> ${v842Esc(opt)}</label>`}).join('')}</div>`:`<div style="font-size:12.5px;font-weight:700;margin-bottom:7px;">Como deseja responder?</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:9px;"><button type="button" class="btn ${(typeof saved==='object'&&saved.responseMode==='photo')?'btn-ghost':'btn-primary'} btn-sm" onclick="setContentEvaluationResponseMode(${handlerString(q.id)},'text')">✍️ Digitar resposta</button><button type="button" class="btn ${(typeof saved==='object'&&saved.responseMode==='photo')?'btn-primary':'btn-ghost'} btn-sm" onclick="setContentEvaluationResponseMode(${handlerString(q.id)},'photo')">📷 Enviar foto do caderno</button></div>${typeof saved==='object'&&saved.responseMode==='photo'?`<label class="field-label">Foto da resposta</label><input type="file" accept="image/*" capture="environment" onchange="queueContentEvaluationPhoto(${handlerString(q.id)},this)">${saved.photoDataUrl?`<img src="${evaluationImage(saved.photoDataUrl)}" style="max-width:100%;max-height:300px;margin-top:7px;border-radius:8px;border:1px solid var(--border);">`:''}`:`<label class="field-label">Sua resposta</label><textarea rows="4" oninput="queueContentEvaluationText(${handlerString(q.id)},this.value)" placeholder="Escreva sua resposta">${v842Esc(text)}</textarea>`}`}</div>`}).join('')}
         </div>
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:15px;">
-          <button class="btn btn-ghost" onclick="closeModal();V842_EVAL_SESSION=null">Salvar e sair</button>
+          <button class="btn btn-ghost" onclick="saveAndCloseEvaluation()">Salvar e sair</button>
           <button class="btn btn-primary" onclick="confirmSubmitContentEvaluation()">Finalizar avaliação</button>
         </div>
       </div>
@@ -4711,23 +4711,55 @@ updateStorageStatus=function(){
 
   window.setContentEvaluationResponseMode=function(questionId,mode){if(!V842_EVAL_SESSION)return;V842_EVAL_SESSION.answers[questionId]={responseMode:mode,text:'',photoDataUrl:''};saveContentEvaluationDraft();openContentEvaluationAttempt();};
   window.queueContentEvaluationText=function(questionId,value){if(!V842_EVAL_SESSION)return;V842_EVAL_SESSION.answers[questionId]={responseMode:'text',text:value,photoDataUrl:''};clearTimeout(V842_DRAFT_TIMER);V842_DRAFT_TIMER=setTimeout(saveContentEvaluationDraft,350);};
-  window.queueContentEvaluationPhoto=function(questionId,input){const f=input.files?.[0];if(!f||!V842_EVAL_SESSION)return;if(f.size>1250000){toast('Use uma imagem de até 1,25 MB');input.value='';return;}const r=new FileReader();r.onload=()=>{if(!evaluationImage(r.result)){toast('Use uma imagem PNG, JPEG, GIF ou WebP.');return;}V842_EVAL_SESSION.answers[questionId]={responseMode:'photo',text:'',photoDataUrl:String(r.result||'')};saveContentEvaluationDraft();openContentEvaluationAttempt();};r.readAsDataURL(f);};
+  window.queueContentEvaluationPhoto=function(questionId,input){
+    const file=input.files?.[0],s=V842_EVAL_SESSION;
+    if(!file||!s)return;
+    if(file.size>1250000){toast('Use uma imagem de até 1,25 MB');input.value='';return;}
+    const pending=(s.photoRead||Promise.resolve()).then(async()=>{
+      const data=await readFileAsDataURL(file);
+      if(s!==V842_EVAL_SESSION)return;
+      if(!evaluationImage(data)){toast('Use uma imagem PNG, JPEG, GIF ou WebP.');return;}
+      s.answers[questionId]={responseMode:'photo',text:'',photoDataUrl:data};
+      if(!s.closing){saveContentEvaluationDraft();openContentEvaluationAttempt();}
+    }).catch(()=>toast('Não foi possível ler a imagem.'));
+    s.photoRead=pending;
+  };
   window.queueContentEvaluationDraft=function(questionId,value){
     if(!V842_EVAL_SESSION)return;
     V842_EVAL_SESSION.answers[questionId]=value;
     clearTimeout(V842_DRAFT_TIMER);
     V842_DRAFT_TIMER=setTimeout(saveContentEvaluationDraft,350);
   };
-  window.saveContentEvaluationDraft=async function(){
-    if(!V842_EVAL_SESSION)return;
+  window.saveContentEvaluationDraft=function(){
     const s=V842_EVAL_SESSION;
-    if(storageMode==='cloud'){
-      const {error}=await supabaseClient.rpc('save_content_evaluation_draft',{p_attempt_id:s.attemptId,p_answers:s.answers});
-      if(error)console.warn(error);
-    }else{
-      const a=(STATE.evaluationAttempts||[]).find(x=>x.id===s.attemptId);
-      if(a){a.answers=v842Clone(s.answers);await saveState();}
-    }
+    if(!s)return Promise.resolve(false);
+    const answers=v842Clone(s.answers);
+    s.pendingSave=(s.pendingSave||Promise.resolve()).then(async()=>{
+      if(storageMode==='cloud'){
+        const {error}=await supabaseClient.rpc('save_content_evaluation_draft',{p_attempt_id:s.attemptId,p_answers:answers});
+        if(error)throw error;
+        return true;
+      }
+      const attempt=(STATE.evaluationAttempts||[]).find(a=>a.id===s.attemptId);
+      if(!attempt)throw Error('Tentativa indisponível');
+      attempt.answers=answers;
+      return await saveState();
+    }).catch(()=>{toast('Não foi possível salvar o rascunho. Tente novamente.');return false;});
+    return s.pendingSave;
+  };
+  window.saveAndCloseEvaluation=async function(){
+    const s=V842_EVAL_SESSION;
+    if(!s||s.closing)return;
+    s.closing=true;
+    const panel=document.querySelector('#modal-root .modal-box');
+    panel.inert=true;
+    try{
+      if(s.photoRead)await s.photoRead;
+      clearTimeout(V842_DRAFT_TIMER);
+      if(await saveContentEvaluationDraft() && V842_EVAL_SESSION===s){
+        V842_EVAL_SESSION=null;closeModal();
+      }
+    }finally{s.closing=false;panel.inert=false;}
   };
 
   window.confirmSubmitContentEvaluation=function(){
@@ -4743,6 +4775,8 @@ updateStorageStatus=function(){
   window.submitContentEvaluation=async function(){
     const s=V842_EVAL_SESSION;if(!s)return;
     clearTimeout(V842_DRAFT_TIMER);
+    if(s.photoRead)await s.photoRead;
+    if(s.pendingSave)await s.pendingSave;
     let result=null;
 
     if(storageMode==='cloud'){
