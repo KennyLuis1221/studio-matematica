@@ -393,7 +393,7 @@ button, input, textarea, select{font-size:14px;}
   color:#D5D9E5;
   padding:8px 11px;
   border-radius:999px;
-  font-size:10.5px;
+  font-size:12px;
   font-weight:700;
   letter-spacing:.04em;
 }
@@ -543,7 +543,7 @@ button, input, textarea, select{font-size:14px;}
   border-radius:12px;
   background:rgba(255,255,255,.035);
   color:#8991A9;
-  font-size:10.5px;
+  font-size:12px;
   line-height:1.5;
 }
 
@@ -667,7 +667,7 @@ label.field-label{
 }
 
 /* ---------- Badges / progresso ---------- */
-.badge{border-radius:999px;padding:4px 9px;font-size:10.5px;letter-spacing:.01em;}
+.badge{border-radius:999px;padding:4px 9px;font-size:12px;letter-spacing:.01em;}
 .badge-sage{background:#DDEAE6;color:#376259;}
 .badge-gold{background:#F1E6D1;color:#7B5A25;}
 .badge-red{background:#F1DEDA;color:#93483B;}
@@ -706,7 +706,7 @@ label.field-label{
   color:#606761;
   text-transform:uppercase;
   letter-spacing:.07em;
-  font-size:10.5px;
+  font-size:12px;
 }
 .calendar-cell{min-height:126px;background:#FEFDF9;}
 .calendar-cell:hover{background:#F9F7F1;}
@@ -785,7 +785,7 @@ label.field-label{
 }
 .flashcard-face .fc-side-label{
   letter-spacing:.14em;
-  font-size:10.5px;
+  font-size:12px;
 }
 .flashcard-face .fc-main{letter-spacing:-.025em;}
 
@@ -1100,7 +1100,19 @@ body{
 }
 </style>
 
-</head>
+<style>
+.calendar-cell.muted{color:#515861;opacity:1}
+.calendar-weekday,.badge,.mode-note{font-size:12px}
+.calendar-toolbar button{min-width:44px;min-height:44px}
+@media(max-width:980px){
+#main,#content,.calendar-shell,.calendar-toolbar,.calendar-toolbar>div{min-width:0;max-width:100%}
+.calendar-grid{min-width:0;width:100%;grid-template-columns:repeat(7,minmax(0,1fr))}
+.calendar-weekday,.calendar-cell{min-width:0;padding:5px 2px}
+.calendar-weekday{letter-spacing:0}.calendar-event{padding:2px}
+.calendar-toolbar{align-items:stretch;flex-direction:column}
+.calendar-toolbar select{flex:1;min-width:0!important}
+}
+</style></head>
 <body>
 
 <div id="login-screen" style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--ink); padding:20px;">
@@ -1233,6 +1245,7 @@ let STATE = {
 };
 let supabaseClient = null;
 let currentUser = null;
+let loadedTeacherId=null;
 let storageMode = 'local';
 let LAST_STORAGE_ERROR = '';
 
@@ -1324,18 +1337,16 @@ async function loadLocalState(){
 async function loadState(){
   LAST_STORAGE_ERROR='';
   if(storageMode==='cloud' && currentUser && supabaseClient){
+    loadedTeacherId=null;
+    const userId=currentUser.id;
     const {data,error}=await supabaseClient.from('app_state').select('data').eq('user_id',currentUser.id).maybeSingle();
-    if(error){
-      LAST_STORAGE_ERROR=error.message;
-      console.error('Erro ao ler Supabase:',error);
-    }else if(data && data.data){
-      STATE=Object.assign(STATE, data.data);
-      normalizeState();
-      seedDefaults();
-      return;
+    if(error || currentUser?.id!==userId){
+      LAST_STORAGE_ERROR=error?.message||'A conta mudou durante a leitura.';
+      throw Error('Não foi possível carregar o painel. Tente entrar novamente.');
     }
-    normalizeState(); seedDefaults();
-    if(!error) await saveState();
+    STATE={password:null,students:[],events:[],tasks:[],folders:[],studentContent:{},...data?.data};
+    normalizeState();seedDefaults();loadedTeacherId=userId;
+    if(!data && !await saveState())throw Error('Não foi possível iniciar o painel.');
     return;
   }
   const found=await loadLocalState();
@@ -1343,6 +1354,9 @@ async function loadState(){
   if(!found) await saveState();
 }
 async function saveState(){
+  if(storageMode==='cloud'&&(!currentUser||loadedTeacherId!==currentUser.id)){
+    toast('Carregue o painel antes de salvar.');return false;
+  }
   normalizeState();
   LAST_STORAGE_ERROR='';
   try{
@@ -1426,6 +1440,7 @@ function showApp(){
   boot();
 }
 function showLogin(){
+  loadedTeacherId=null;
   document.getElementById('app').style.display='none';
   document.getElementById('login-screen').style.display='flex';
   setLoginError(''); configureLoginScreen();
@@ -1711,13 +1726,13 @@ function viewParticipantes(){
 
   <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
     <div style="flex:1; min-width:180px;">
-      <input type="text" placeholder="Buscar por nome..." value="${v842Esc(pFilterText)}" oninput="pFilterText=this.value; render();">
+      <input type="text" placeholder="Buscar por nome..." value="${v842Esc(pFilterText)}" aria-label="Buscar participante pelo nome" oninput="pFilterText=this.value; render();">
     </div>
-    <select style="width:auto; min-width:150px;" onchange="pFilterGrade=this.value; render();">
+    <select style="width:auto; min-width:150px;" aria-label="Filtrar por turma" onchange="pFilterGrade=this.value; render();">
       <option value="">Todas as turmas</option>
       ${grades.map(g=>`<option value="${v842Esc(g)}" ${pFilterGrade===g?'selected':''}>${v842Esc(g)}</option>`).join('')}
     </select>
-    <select style="width:auto; min-width:170px;" onchange="pSort=this.value; render();">
+    <select style="width:auto; min-width:170px;" aria-label="Ordenar participantes" onchange="pSort=this.value; render();">
       <option value="name" ${pSort==='name'?'selected':''}>Ordenar por nome</option>
       <option value="progress" ${pSort==='progress'?'selected':''}>Ordenar por progresso</option>
       <option value="next" ${pSort==='next'?'selected':''}>Ordenar por próxima aula</option>
@@ -2280,7 +2295,7 @@ function renderMonthCalendar(evts){
       return `<div class="calendar-cell ${muted?'muted':''} ${today?'today':''}" onclick="openEventForm('','', ${handlerString(key)})">
         <div class="calendar-daynum">${d.getDate()}</div>
         ${list.slice(0,3).map(e=>{const st=studentById(e.studentId);return `<div class="calendar-event ${eventChipClass(e.type)}" title="${v842Esc(e.time)} · ${v842Esc(st?st.name:'')} · ${v842Esc(e.title||TYPE_LABELS[e.type])}" onclick="event.stopPropagation();openEventForm(${handlerString(e.studentId)},${handlerString(e.id)})">${v842Esc(e.time)} ${v842Esc(st?st.name:'')}</div>`}).join('')}
-        ${list.length>3?`<div style="font-size:10.5px;color:var(--text-soft);">+${list.length-3} evento(s)</div>`:''}
+        ${list.length>3?`<div style="font-size:12px;color:var(--text-soft);">+${list.length-3} evento(s)</div>`:''}
       </div>`;
     }).join('')}
   </div></div>`;
@@ -2311,17 +2326,17 @@ function viewCalendario(){
   </div>
   <div class="calendar-toolbar">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <button class="btn btn-ghost btn-sm" onclick="moveCalendar(-1)">‹</button>
+      <button class="btn btn-ghost btn-sm" aria-label="Período anterior" onclick="moveCalendar(-1)">‹</button>
       <button class="btn btn-ghost btn-sm" onclick="calendarToday()">Hoje</button>
-      <button class="btn btn-ghost btn-sm" onclick="moveCalendar(1)">›</button>
+      <button class="btn btn-ghost btn-sm" aria-label="Próximo período" onclick="moveCalendar(1)">›</button>
       <div class="display" style="font-size:18px;font-weight:600;margin-left:4px;text-transform:capitalize;">${calendarTitle()}</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <div style="display:flex;background:#EFEDE4;border-radius:9px;padding:3px;">
         ${['day','week','month'].map(v=>`<div class="btn btn-sm" style="background:${calView===v?'#fff':'transparent'};box-shadow:${calView===v?'0 1px 3px rgba(0,0,0,.1)':'none'};color:var(--text);" onclick="calView=${handlerString(v)};render();">${v==='day'?'Dia':v==='week'?'Semana':'Mês'}</div>`).join('')}
       </div>
-      <select style="width:auto;min-width:155px;" onchange="calFilterStudent=this.value;render();"><option value="">Todos os alunos</option>${STATE.students.map(s=>`<option value="${v842Esc(s.id)}" ${calFilterStudent===s.id?'selected':''}>${v842Esc(s.name)}</option>`).join('')}</select>
-      <select style="width:auto;min-width:155px;" onchange="calFilterType=this.value;render();"><option value="">Todos os tipos</option>${Object.keys(TYPE_LABELS).map(k=>`<option value="${v842Esc(k)}" ${calFilterType===k?'selected':''}>${TYPE_LABELS[k]}</option>`).join('')}</select>
+      <select style="width:auto;min-width:155px;" aria-label="Filtrar calendário por aluno" onchange="calFilterStudent=this.value;render();"><option value="">Todos os alunos</option>${STATE.students.map(s=>`<option value="${v842Esc(s.id)}" ${calFilterStudent===s.id?'selected':''}>${v842Esc(s.name)}</option>`).join('')}</select>
+      <select style="width:auto;min-width:155px;" aria-label="Filtrar calendário por tipo" onchange="calFilterType=this.value;render();"><option value="">Todos os tipos</option>${Object.keys(TYPE_LABELS).map(k=>`<option value="${v842Esc(k)}" ${calFilterType===k?'selected':''}>${TYPE_LABELS[k]}</option>`).join('')}</select>
     </div>
   </div>
   ${(()=>{const sum=monthEventsSummary(calCursor.getFullYear(),calCursor.getMonth(),evts);return `<div class="month-summary-card" style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;"><div><div style="font-size:12px;color:var(--text-soft);">Resumo financeiro · ${calCursor.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</div><div class="month-summary-value">${moneyBR(sum.total)}</div><div style="font-size:11.5px;color:var(--text-soft);margin-top:3px;">${sum.lessonEvents.length} aula${sum.lessonEvents.length!==1?'s':''} com valor registrado · somente para você</div></div><div style="font-size:12px;color:var(--text-soft);text-align:right;">Não é controle de pagamento; é o total previsto pelas aulas agendadas.</div></div></div>`;})()}
@@ -2368,13 +2383,22 @@ async function saveFolder(){ const name=document.getElementById('folder-name').v
 async function removeCloudPaths(paths){
   if(storageMode==='cloud' && supabaseClient && paths.length){
     const {error}=await supabaseClient.storage.from('materiais').remove(paths);
-    if(error) console.warn('Não foi possível remover alguns arquivos do Storage:',error);
+    if(error)throw error;
   }
 }
 async function deleteFolder(id){
   const f=STATE.folders.find(x=>x.id===id); if(!f)return;
   const paths=f.contents.flatMap(c=>(c.attachments||[]).map(a=>a.path).filter(Boolean));
-  await removeCloudPaths(paths); STATE.folders=STATE.folders.filter(f=>f.id!==id); openFolder=null; await saveState();toast('Pasta excluída');render();
+  const previousFolders=STATE.folders,previousPlan=STATE.studentPlan;
+  const ids=new Set(f.contents.map(c=>c.id));
+  STATE.folders=previousFolders.filter(x=>x.id!==id);
+  STATE.studentPlan=Object.fromEntries(Object.entries(previousPlan||{}).map(([student,plan])=>
+    [student,Object.fromEntries(Object.entries(plan||{}).filter(([key])=>!ids.has(key)))]));
+  if(!await saveState()){STATE.folders=previousFolders;STATE.studentPlan=previousPlan;return;}
+  openFolder=null;render();
+  try{await removeCloudPaths(paths);toast('Pasta excluída');}
+  catch{toast('Pasta excluída. Alguns anexos ficaram pendentes de limpeza.');}
+
 }
 function openContentItemForm(folderId,itemId=null){
   const f=STATE.folders.find(x=>x.id===folderId); const item=itemId?f.contents.find(c=>c.id===itemId):{};
@@ -2443,12 +2467,12 @@ function viewConfiguracoes(){
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;"><div><div class="display" style="font-size:24px;font-weight:600;">Configurações</div><div style="font-size:13px;color:var(--text-soft);margin-top:3px;">${connectionStatusHtml()}</div></div><button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button></div>
   <div class="setting-grid">
     <div>
-      <div class="card" style="padding:20px;margin-bottom:16px;"><div style="font-weight:600;margin-bottom:12px;">${storageMode==='cloud'?'Segurança da conta':'Senha do modo local'}</div><label class="field-label">Nova senha</label><input id="new-pass" type="password" placeholder="Digite a nova senha" style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" onclick="changePassword()">Alterar senha</button><div style="font-size:11.5px;color:var(--text-soft);margin-top:9px;">${storageMode==='cloud'?'A senha será alterada no Supabase Auth.':'Esta senha protege apenas esta cópia local; não é autenticação de servidor.'}</div></div>
-      <div class="card" style="padding:20px;margin-bottom:16px;"><div style="font-weight:600;margin-bottom:12px;">Backup e exportação</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"><button class="btn btn-primary btn-sm" onclick="exportBackup()">Baixar backup JSON</button><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">Exportar alunos CSV</button></div><label class="field-label">Restaurar backup JSON</label><input id="backup-file" type="file" accept="application/json,.json" onchange="importBackupFile(this)"><div style="font-size:11.5px;color:var(--text-soft);margin-top:8px;">O backup inclui alunos, agenda, tarefas, progresso, pastas e, no modo local, pequenos arquivos anexados.</div></div>
+      <div class="card" style="padding:20px;margin-bottom:16px;"><div style="font-weight:600;margin-bottom:12px;">${storageMode==='cloud'?'Segurança da conta':'Senha do modo local'}</div><label class="field-label">Nova senha</label><input id="new-pass" aria-label="Nova senha" type="password" placeholder="Digite a nova senha" style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" onclick="changePassword()">Alterar senha</button><div style="font-size:11.5px;color:var(--text-soft);margin-top:9px;">${storageMode==='cloud'?'A senha será alterada no Supabase Auth.':'Esta senha protege apenas esta cópia local; não é autenticação de servidor.'}</div></div>
+      <div class="card" style="padding:20px;margin-bottom:16px;"><div style="font-weight:600;margin-bottom:12px;">Backup e exportação</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"><button class="btn btn-primary btn-sm" onclick="exportBackup()">Baixar backup JSON</button><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">Exportar alunos CSV</button></div><label class="field-label">Restaurar backup JSON</label><input id="backup-file" aria-label="Restaurar backup JSON" type="file" accept="application/json,.json" onchange="importBackupFile(this)"><div style="font-size:11.5px;color:var(--text-soft);margin-top:8px;">O backup inclui alunos, agenda, tarefas, progresso, pastas e, no modo local, pequenos arquivos anexados.</div></div>
       <div class="card" style="padding:20px;"><div style="font-weight:600;margin-bottom:8px;">Sobre os dados</div><div style="font-size:13px;color:var(--text-soft);line-height:1.6;">${storageMode==='cloud'?'Os dados do painel são sincronizados com a conta autenticada no Supabase. PDFs enviados pelo sistema usam o bucket privado “materiais”.':'Os dados estão somente neste navegador. Exporte backups regularmente e configure o Supabase antes de usar dados reais de alunos em produção.'}${LAST_STORAGE_ERROR?`<div style="color:var(--red);margin-top:8px;"><b>Erro atual:</b> ${v842Esc(LAST_STORAGE_ERROR)}</div>`:''}</div></div>
     </div>
     <div>
-      <div class="card" style="padding:20px;margin-bottom:16px;"><div class="display" style="font-size:18px;font-weight:600;margin-bottom:5px;">Conectar Supabase</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.5;margin-bottom:14px;">Cole a URL do projeto e a chave <b>anon / publishable</b>. Não coloque a service_role aqui. Antes de salvar, crie a conta da professora em <b>Authentication → Users</b> no Supabase.</div><label class="field-label">Project URL</label><input id="sb-url" type="url" value="${v842Esc(cfg.url||'')}" placeholder="https://xxxx.supabase.co" style="margin-bottom:10px;"><label class="field-label">Anon / publishable key</label><textarea id="sb-key" rows="4" placeholder="eyJ...">${v842Esc(cfg.anonKey||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="btn btn-primary btn-sm" onclick="saveSupabaseConfig()">Salvar e recarregar</button>${hasSupabaseConfig()?'<button class="btn btn-danger btn-sm" onclick="removeSupabaseConfig()">Remover configuração</button>':''}</div></div>
+      <div class="card" style="padding:20px;margin-bottom:16px;"><div class="display" style="font-size:18px;font-weight:600;margin-bottom:5px;">Conectar Supabase</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.5;margin-bottom:14px;">Cole a URL do projeto e a chave <b>anon / publishable</b>. Não coloque a service_role aqui. Antes de salvar, crie a conta da professora em <b>Authentication → Users</b> no Supabase.</div><label class="field-label">Project URL</label><input aria-label="URL do Supabase" id="sb-url" type="url" value="${v842Esc(cfg.url||'')}" placeholder="https://xxxx.supabase.co" style="margin-bottom:10px;"><label class="field-label">Anon / publishable key</label><textarea aria-label="Chave pública do Supabase" id="sb-key" rows="4" placeholder="eyJ...">${v842Esc(cfg.anonKey||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="btn btn-primary btn-sm" onclick="saveSupabaseConfig()">Salvar e recarregar</button>${hasSupabaseConfig()?'<button class="btn btn-danger btn-sm" onclick="removeSupabaseConfig()">Remover configuração</button>':''}</div></div>
       <div class="card" style="padding:20px;"><div style="font-weight:600;margin-bottom:8px;">SQL necessário no Supabase</div><div style="font-size:12px;color:var(--text-soft);line-height:1.5;margin-bottom:10px;">Execute uma vez no <b>SQL Editor</b> do seu projeto. Isso cria a tabela com RLS e o bucket privado de materiais.</div><pre class="code-box">${sql}</pre></div>
     </div>
   </div>`;
@@ -2504,6 +2528,8 @@ function boot(){
 /* Studio Matemática v4 - portal do aluno + simulados IFRN */
 const EXAM_CATALOG = [{"id":"ifrn-2022","year":2022,"title":"IFRN - Exame de Seleção 2022","totalQuestions":20,"questions":{"21":{"image":"./exams/ifrn-2022/21.jpg"},"22":{"image":"./exams/ifrn-2022/22.jpg"},"23":{"image":"./exams/ifrn-2022/23.jpg"},"24":{"image":"./exams/ifrn-2022/24.jpg"},"25":{"image":"./exams/ifrn-2022/25.jpg"},"26":{"image":"./exams/ifrn-2022/26.jpg"},"27":{"image":"./exams/ifrn-2022/27.jpg"},"28":{"image":"./exams/ifrn-2022/28.jpg"},"29":{"image":"./exams/ifrn-2022/29.jpg"},"30":{"image":"./exams/ifrn-2022/30.jpg"},"31":{"image":"./exams/ifrn-2022/31.jpg"},"32":{"image":"./exams/ifrn-2022/32.jpg"},"33":{"image":"./exams/ifrn-2022/33.jpg"},"34":{"image":"./exams/ifrn-2022/34.jpg"},"35":{"image":"./exams/ifrn-2022/35.jpg"},"36":{"image":"./exams/ifrn-2022/36.jpg"},"37":{"image":"./exams/ifrn-2022/37.jpg"},"38":{"image":"./exams/ifrn-2022/38.jpg"},"39":{"image":"./exams/ifrn-2022/39.jpg"},"40":{"image":"./exams/ifrn-2022/40.jpg"}}},{"id":"ifrn-2024","year":2024,"title":"IFRN - Exame de Seleção 2024","totalQuestions":20,"questions":{"21":{"image":"./exams/ifrn-2024/21.jpg"},"22":{"image":"./exams/ifrn-2024/22.jpg"},"23":{"image":"./exams/ifrn-2024/23.jpg"},"24":{"image":"./exams/ifrn-2024/24.jpg"},"25":{"image":"./exams/ifrn-2024/25.jpg"},"26":{"image":"./exams/ifrn-2024/26.jpg"},"27":{"image":"./exams/ifrn-2024/27.jpg"},"28":{"image":"./exams/ifrn-2024/28.jpg"},"29":{"image":"./exams/ifrn-2024/29.jpg"},"30":{"image":"./exams/ifrn-2024/30.jpg"},"31":{"image":"./exams/ifrn-2024/31.jpg","context":"./exams/context-50f85a0325d4.jpg"},"32":{"image":"./exams/ifrn-2024/32.jpg","context":"./exams/context-50f85a0325d4.jpg"},"33":{"image":"./exams/ifrn-2024/33.jpg","context":"./exams/context-50f85a0325d4.jpg"},"34":{"image":"./exams/ifrn-2024/34.jpg"},"35":{"image":"./exams/ifrn-2024/35.jpg"},"36":{"image":"./exams/ifrn-2024/36.jpg"},"37":{"image":"./exams/ifrn-2024/37.jpg"},"38":{"image":"./exams/ifrn-2024/38.jpg"},"39":{"image":"./exams/ifrn-2024/39.jpg"},"40":{"image":"./exams/ifrn-2024/40.jpg"}}},{"id":"ifrn-2025","year":2025,"title":"IFRN - Exame de Seleção 2025","totalQuestions":20,"questions":{"21":{"image":"./exams/ifrn-2025/21.jpg"},"22":{"image":"./exams/ifrn-2025/22.jpg"},"23":{"image":"./exams/ifrn-2025/23.jpg"},"24":{"image":"./exams/ifrn-2025/24.jpg"},"25":{"image":"./exams/ifrn-2025/25.jpg"},"26":{"image":"./exams/ifrn-2025/26.jpg"},"27":{"image":"./exams/ifrn-2025/27.jpg"},"28":{"image":"./exams/ifrn-2025/28.jpg"},"29":{"image":"./exams/ifrn-2025/29.jpg"},"30":{"image":"./exams/ifrn-2025/30.jpg"},"31":{"image":"./exams/ifrn-2025/31.jpg"},"32":{"image":"./exams/ifrn-2025/32.jpg"},"33":{"image":"./exams/ifrn-2025/33.jpg"},"34":{"image":"./exams/ifrn-2025/34.jpg"},"35":{"image":"./exams/ifrn-2025/35.jpg"},"36":{"image":"./exams/ifrn-2025/36.jpg"},"37":{"image":"./exams/ifrn-2025/37.jpg"},"38":{"image":"./exams/ifrn-2025/38.jpg"},"39":{"image":"./exams/ifrn-2025/39.jpg"},"40":{"image":"./exams/ifrn-2025/40.jpg"}}},{"id":"ifrn-2026","year":2026,"title":"IFRN - Exame de Seleção 2026","totalQuestions":20,"questions":{"21":{"image":"./exams/ifrn-2026/21.jpg"},"22":{"image":"./exams/ifrn-2026/22.jpg"},"23":{"image":"./exams/ifrn-2026/23.jpg","context":"./exams/context-a00039012174.jpg"},"24":{"image":"./exams/ifrn-2026/24.jpg","context":"./exams/context-a00039012174.jpg"},"25":{"image":"./exams/ifrn-2026/25.jpg"},"26":{"image":"./exams/ifrn-2026/26.jpg"},"27":{"image":"./exams/ifrn-2026/27.jpg"},"28":{"image":"./exams/ifrn-2026/28.jpg"},"29":{"image":"./exams/ifrn-2026/29.jpg"},"30":{"image":"./exams/ifrn-2026/30.jpg"},"31":{"image":"./exams/ifrn-2026/31.jpg"},"32":{"image":"./exams/ifrn-2026/32.jpg"},"33":{"image":"./exams/ifrn-2026/33.jpg"},"34":{"image":"./exams/ifrn-2026/34.jpg"},"35":{"image":"./exams/ifrn-2026/35.jpg"},"36":{"image":"./exams/ifrn-2026/36.jpg"},"37":{"image":"./exams/ifrn-2026/37.jpg"},"38":{"image":"./exams/ifrn-2026/38.jpg"},"39":{"image":"./exams/ifrn-2026/39.jpg"},"40":{"image":"./exams/ifrn-2026/40.jpg"}}}];
 const EXAM_BY_ID = Object.fromEntries(EXAM_CATALOG.map(e=>[e.id,e]));
+function examNumbers(id){return Object.keys(EXAM_BY_ID[id]?.questions||{}).map(Number).sort((a,b)=>a-b);}
+
 const STUDENT_ROUTES = [
   {id:'student-home',label:'Início',icon:'home'},
   {id:'student-simulados',label:'Simulados',icon:'exam'},
@@ -2721,7 +2747,7 @@ async function refreshStudentAttempts(){
 function submittedAttempts(arr){return arr.filter(a=>a.status==='submitted'||a.status==='concluido');}
 function attemptPercent(a){return Number(a.score_percent ?? a.scorePercent ?? 0);}
 function attemptCorrect(a){return Number(a.correct_count ?? a.correctCount ?? 0);}
-function attemptTotal(a){return Number(a.total_questions ?? a.totalQuestions ?? 20);}
+function attemptTotal(a){return Number(a.total_questions ?? a.totalQuestions ?? examNumbers(attemptExamId(a)).length);}
 function attemptStudentId(a){return a.student_id||a.studentId;}
 function attemptExamId(a){return a.exam_id||a.examId;}
 function attemptSubmittedAt(a){return a.submitted_at||a.submittedAt||'';}
@@ -2752,9 +2778,9 @@ function viewSimuladosTeacher(){
   const avg=attempts.length?Math.round(attempts.reduce((s,a)=>s+attemptPercent(a),0)/attempts.length):0;
   if(currentParam&&EXAM_BY_ID[currentParam])return viewExamResultsTeacher(currentParam);
   const ranking=teacherRanking();
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;"><div><div class="display" style="font-size:24px;font-weight:600;">Simulados</div><div style="font-size:13.5px;color:var(--text-soft);margin-top:3px;">Provas de Matemática do IFRN · questões 21 a 40</div></div>${storageMode==='cloud'?'<button class="btn btn-ghost btn-sm" onclick="refreshCloudAttempts().then(()=>render())">Atualizar resultados</button>':''}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px;">${statCard('Provas cadastradas',EXAM_CATALOG.length,'sage')}${statCard('Tentativas concluídas',attempts.length,'gold')}${statCard('Média geral',avg+'%','sage')}</div>
-  <div class="exam-year-grid">${EXAM_CATALOG.map(ex=>{const cfg=getExamConfig(ex.id);const a=attempts.filter(x=>attemptExamId(x)===ex.id);return `<div class="card exam-card"><div class="mono" style="font-size:12px;color:var(--sage);font-weight:700;">${v842Esc(ex.year)}</div><div class="display" style="font-size:18px;font-weight:600;margin:4px 0 7px;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.6;">20 questões de Matemática<br>Tempo: ${cfg.timeMinutes>0?cfg.timeMinutes+' min':'sem limite'}<br>Concluídos: ${a.length}</div><div style="margin-top:10px;"><span class="badge ${cfg.enabled?'badge-sage':'badge-gray'}">${cfg.enabled?'Disponível':'Desativado'}</span></div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px;"><button class="btn btn-ghost btn-sm" onclick="openExamConfig(${handlerString(ex.id)})">Configurar</button><button class="btn btn-ghost btn-sm" onclick="openTeacherExamPreview(${handlerString(ex.id)},21)">👁 Ver prova</button><button class="btn btn-primary btn-sm" onclick="currentParam=${handlerString(ex.id)};render()">Resultados</button></div></div>`}).join('')}</div>
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;"><div><div class="display" style="font-size:24px;font-weight:600;">Simulados</div><div style="font-size:13.5px;color:var(--text-soft);margin-top:3px;">Provas de Matemática do IFRN</div></div>${storageMode==='cloud'?'<button class="btn btn-ghost btn-sm" onclick="refreshCloudAttempts().then(()=>render())">Atualizar resultados</button>':''}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px;">${statCard('Provas cadastradas',EXAM_CATALOG.length,'purple')}${statCard('Tentativas concluídas',attempts.length,'green')}${statCard('Média geral',avg+'%','yellow')}</div>
+  <div class="exam-year-grid">${EXAM_CATALOG.map(ex=>{const cfg=getExamConfig(ex.id);const a=attempts.filter(x=>attemptExamId(x)===ex.id);return `<div class="card exam-card"><div class="mono" style="font-size:12px;color:var(--sage);font-weight:700;">${v842Esc(ex.year)}</div><div class="display" style="font-size:18px;font-weight:600;margin:4px 0 7px;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.6;">${examNumbers(ex.id).length} questões de Matemática<br>Tempo: ${cfg.timeMinutes>0?cfg.timeMinutes+' min':'sem limite'}<br>Concluídos: ${a.length}</div><div style="margin-top:10px;"><span class="badge ${cfg.enabled?'badge-sage':'badge-gray'}">${cfg.enabled?'Disponível':'Desativado'}</span></div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px;"><button class="btn btn-ghost btn-sm" onclick="openExamConfig(${handlerString(ex.id)})">Configurar</button><button class="btn btn-ghost btn-sm" onclick="openTeacherExamPreview(${handlerString(ex.id)},21)">👁 Ver prova</button><button class="btn btn-primary btn-sm" onclick="currentParam=${handlerString(ex.id)};render()">Resultados</button></div></div>`}).join('')}</div>
   <div class="card" style="padding:20px;margin-top:20px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div><div style="font-weight:700;">🏆 Ranking geral</div><div style="font-size:12px;color:var(--text-soft);margin-top:2px;">Ordenado pela média percentual; desempate por mais simulados e desempenho mais recente.</div></div></div>${ranking.length?ranking.map(r=>`<div class="rank-row"><div class="rank-medal">${r.position===1?'🥇':r.position===2?'🥈':r.position===3?'🥉':r.position+'º'}</div><div><b>${v842Esc(r.student.name)}</b><div style="font-size:11.5px;color:var(--text-soft);">${r.count} simulado${r.count!==1?'s':''}</div></div><div class="mono" style="font-weight:700;">${r.avg.toFixed(1)}%</div><div class="rank-extra" style="font-size:12px;color:var(--text-soft);">${v842Esc(r.student.grade||'')}</div></div>`).join(''):`<div style="font-size:13px;color:var(--text-soft);padding:14px 0;">O ranking aparecerá após os primeiros simulados concluídos.</div>`}</div>`;
 }
 function openExamConfig(examId){
@@ -2770,25 +2796,25 @@ function teacherKeyFor(examId){return storageMode==='cloud'?CLOUD_ANSWER_KEYS[ex
 function openTeacherExamPreview(examId,q=21){
   if(currentRole!=='teacher'){toast('Apenas a professora pode visualizar o gabarito.');return;}
   const ex=EXAM_BY_ID[examId];if(!ex)return;
-  q=Math.min(40,Math.max(21,Number(q)||21));
+  const numbers=examNumbers(examId);q=numbers.includes(Number(q))?Number(q):numbers[0];
   const meta=ex.questions[String(q)]||{};
   const key=teacherKeyFor(examId)||{};
   const correct=key[String(q)];
   const answerText=correct==='X'?'Questão anulada':correct?`Alternativa ${correct}`:'Gabarito ainda não carregado';
-  const pills=Array.from({length:20},(_,i)=>21+i).map(n=>`<button class="question-pill ${n===q?'current':''}" onclick="openTeacherExamPreview(${handlerString(examId)},${n})">${n}</button>`).join('');
+  const pills=numbers.map(n=>`<button class="question-pill ${n===q?'current':''}" onclick="openTeacherExamPreview(${handlerString(examId)},${n})">${n}</button>`).join('');
   document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-box" style="max-width:920px;max-height:94vh;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;"><div><div class="display" style="font-size:20px;font-weight:600;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);margin-top:3px;">Visualização exclusiva da professora · questão ${q} de 40</div></div><button class="btn btn-ghost btn-sm" onclick="closeModal()">Fechar</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;"><div><div class="display" style="font-size:20px;font-weight:600;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);margin-top:3px;">Visualização exclusiva da professora · questão ${numbers.indexOf(q)+1} de ${numbers.length}</div></div><button class="btn btn-ghost btn-sm" onclick="closeModal()">Fechar</button></div>
     <div class="question-nav" style="margin-bottom:14px;">${pills}</div>
     ${meta.context?`<img class="exam-context-img" src="${v842Esc(meta.context)}" alt="Texto ou gráfico de apoio para a questão ${q}">`:''}
     ${meta.image?`<img class="exam-question-img" src="${v842Esc(meta.image)}" alt="Questão ${q} do simulado ${v842Esc(ex.year)}">`:'<div class="security-note">Imagem da questão não encontrada.</div>'}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--sage-light);"><div><div style="font-size:11.5px;color:var(--sage);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Resposta correta</div><div class="display" style="font-size:20px;font-weight:700;margin-top:2px;">${v842Esc(answerText)}</div></div>${!correct?'<div style="font-size:11.5px;color:var(--text-soft);max-width:360px;">No modo online, execute o setup privado do Supabase para a professora carregar o gabarito protegido.</div>':''}</div>
-    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;"><button class="btn btn-ghost" ${q===21?'disabled':''} onclick="openTeacherExamPreview(${handlerString(examId)},${q-1})">← Anterior</button><button class="btn btn-primary" ${q===40?'disabled':''} onclick="openTeacherExamPreview(${handlerString(examId)},${q+1})">Próxima →</button></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;"><button class="btn btn-ghost" ${q===numbers[0]?'disabled':''} onclick="openTeacherExamPreview(${handlerString(examId)},${numbers[numbers.indexOf(q)-1]})">← Anterior</button><button class="btn btn-primary" ${q===numbers.at(-1)?'disabled':''} onclick="openTeacherExamPreview(${handlerString(examId)},${numbers[numbers.indexOf(q)+1]})">Próxima →</button></div>
   </div></div>`;
 }
 
 function openAttemptDetail(id){
   const a=getAllAttempts().find(x=>x.id===id);if(!a)return;const s=studentById(attemptStudentId(a));const ex=EXAM_BY_ID[attemptExamId(a)];const key=teacherKeyFor(ex.id)||{};const ans=a.answers||{};
-  const rows=Array.from({length:20},(_,i)=>21+i).map(q=>{const correct=key[String(q)]||'?';const given=ans[String(q)]||'Em branco';const annul=correct==='X';const ok=annul||given===correct;return `<div style="display:grid;grid-template-columns:70px 1fr 1fr 90px;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;"><b>Q${q}</b><span>Marcou: ${v842Esc(given)}</span><span>Correta: ${v842Esc(annul?'Anulada':correct)}</span><span>${ok?'✅':'❌'}</span></div>`}).join('');
+  const rows=examNumbers(ex.id).map(q=>{const correct=key[String(q)]||'?';const given=ans[String(q)]||'Em branco';const annul=correct==='X';const ok=annul||given===correct;return `<div style="display:grid;grid-template-columns:70px 1fr 1fr 90px;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;"><b>Q${q}</b><span>Marcou: ${v842Esc(given)}</span><span>Correta: ${v842Esc(annul?'Anulada':correct)}</span><span>${ok?'✅':'❌'}</span></div>`}).join('');
   document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal-box" style="max-width:650px;"><div class="display" style="font-size:18px;font-weight:600;">${v842Esc(s?.name||'Aluno')} · ${v842Esc(ex.year)}</div><div style="font-size:13px;color:var(--text-soft);margin:4px 0 14px;">${attemptCorrect(a)}/${attemptTotal(a)} · ${attemptPercent(a).toFixed(1)}% · ${formatDuration(attemptElapsed(a))}${attemptSubmittedAt(a)?` · ${new Date(attemptSubmittedAt(a)).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:''}</div>${Object.keys(key).length?rows:'<div class="security-note">O gabarito protegido não está carregado neste modo. No Supabase, a professora consegue vê-lo após executar o setup privado.</div>'}<div style="text-align:right;margin-top:16px;"><button class="btn btn-primary" onclick="closeModal()">Fechar</button></div></div></div>`;
 }
 async function resetAttempt(id){
@@ -2911,7 +2937,7 @@ function viewStudentContents(){const fs=portal().folders||[];return `<div class=
 function viewStudentProgress(){const p=portal(),fs=p.folders||[];return `<div class="display" style="font-size:24px;font-weight:600;margin-bottom:16px;">Meu progresso</div><div class="card" style="padding:18px;margin-bottom:16px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>Progresso geral</span><span class="mono">${Number(p.progress||0)}%</span></div><div class="ruler-track" style="height:12px;"><div class="ruler-fill" style="width:${Number(p.progress||0)}%;"></div></div></div><div class="card" style="padding:18px;"><div style="font-weight:700;margin-bottom:12px;">Por pasta</div>${fs.map(f=>{const done=f.contents.filter(c=>c.status==='concluido').length,pct=f.contents.length?Math.round(done/f.contents.length*100):0;return `<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span>${v842Esc(f.name)}</span><span class="mono">${pct}%</span></div><div class="ruler-track"><div class="ruler-fill" style="width:${pct}%;"></div></div></div>`}).join('')||'<div style="font-size:13px;color:var(--text-soft);">Nenhum conteúdo cadastrado.</div>'}</div>`;}
 function viewStudentSimulados(){
   const configs=(portal().simulados||[]).filter(x=>x.enabled).sort((a,b)=>a.year-b.year);
-  return `<div style="margin-bottom:18px;"><div class="display" style="font-size:24px;font-weight:600;">Simulados</div><div style="font-size:13px;color:var(--text-soft);margin-top:3px;">Apenas Matemática · 20 questões por prova</div></div>${configs.length?`<div class="exam-year-grid">${configs.map(cfg=>{const ex=EXAM_BY_ID[cfg.id];const done=mySubmittedAttempt(cfg.id),doing=myInProgressAttempt(cfg.id);return `<div class="card exam-card"><div class="mono" style="font-size:12px;color:var(--sage);font-weight:700;">${cfg.year}</div><div class="display" style="font-size:18px;font-weight:600;margin:4px 0;">${v842Esc(ex?.title||cfg.title)}</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.6;">20 questões · ${cfg.timeMinutes>0?cfg.timeMinutes+' minutos':'sem limite'}</div>${done?`<div style="margin-top:12px;padding:10px;border-radius:9px;background:var(--sage-light);"><b>${attemptCorrect(done)}/${attemptTotal(done)} · ${attemptPercent(done).toFixed(1)}%</b><div style="font-size:11.5px;color:var(--sage);margin-top:2px;">Concluído · gabarito visível apenas para a professora</div></div>`:`<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="startStudentExam(${handlerString(cfg.id)})">${doing?'Continuar simulado':'Iniciar simulado'}</button>`}</div>`}).join('')}</div>`:emptyState('exam','Nenhum simulado disponível','A professora ainda não liberou provas.')}`;
+  return `<div style="margin-bottom:18px;"><div class="display" style="font-size:24px;font-weight:600;">Simulados</div><div style="font-size:13px;color:var(--text-soft);margin-top:3px;">Apenas Matemática</div></div>${configs.length?`<div class="exam-year-grid">${configs.map(cfg=>{const ex=EXAM_BY_ID[cfg.id];const done=mySubmittedAttempt(cfg.id),doing=myInProgressAttempt(cfg.id);return `<div class="card exam-card"><div class="mono" style="font-size:12px;color:var(--sage);font-weight:700;">${cfg.year}</div><div class="display" style="font-size:18px;font-weight:600;margin:4px 0;">${v842Esc(ex?.title||cfg.title)}</div><div style="font-size:12.5px;color:var(--text-soft);line-height:1.6;">${examNumbers(cfg.id).length} questões · ${cfg.timeMinutes>0?cfg.timeMinutes+' minutos':'sem limite'}</div>${done?`<div style="margin-top:12px;padding:10px;border-radius:9px;background:var(--sage-light);"><b>${attemptCorrect(done)}/${attemptTotal(done)} · ${attemptPercent(done).toFixed(1)}%</b><div style="font-size:11.5px;color:var(--sage);margin-top:2px;">Concluído · gabarito visível apenas para a professora</div></div>`:`<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="startStudentExam(${handlerString(cfg.id)})">${doing?'Continuar simulado':'Iniciar simulado'}</button>`}</div>`}).join('')}</div>`:emptyState('exam','Nenhum simulado disponível','A professora ainda não liberou provas.')}`;
 }
 
 async function startStudentExam(examId){
@@ -2923,37 +2949,65 @@ async function startStudentExam(examId){
   }else if(!a){
     a={id:uid(),studentId:currentStudentId,examId,status:'in_progress',answers:{},startedAt:new Date().toISOString(),timeLimitMinutes:Number(cfg.timeMinutes)||0};STATE.simuladoAttempts.push(a);await saveState();STUDENT_ATTEMPTS=STATE.simuladoAttempts.filter(x=>attemptStudentId(x)===currentStudentId);
   }
-  examSession={examId,currentQ:21,answers:clone(a.answers||{}),attemptId:a.id,startedAt:a.started_at||a.startedAt,timeLimitMinutes:Number(a.time_limit_minutes??a.timeLimitMinutes??cfg.timeMinutes)||0};navigate('student-exam',examId);
+  examSession={examId,currentQ:examNumbers(examId)[0],answers:clone(a.answers||{}),attemptId:a.id,startedAt:a.started_at||a.startedAt,timeLimitMinutes:Number(a.time_limit_minutes??a.timeLimitMinutes??cfg.timeMinutes)||0};navigate('student-exam',examId);
 }
 function currentAttempt(){return myAttempts().find(a=>a.id===examSession.attemptId)||myInProgressAttempt(examSession.examId);}
 function viewStudentExam(examId){
   const ex=EXAM_BY_ID[examId];if(!ex)return '<div>Simulado não encontrado.</div>';const a=currentAttempt()||myInProgressAttempt(examId);if(!a)return `<div class="empty-state card"><div>Esta tentativa não está ativa.</div><button class="btn btn-primary" style="margin-top:10px;" onclick="navigate('student-simulados')">Voltar</button></div>`;
-  if(!examSession.examId||examSession.examId!==examId)examSession={examId,currentQ:21,answers:clone(a.answers||{}),attemptId:a.id,startedAt:a.started_at||a.startedAt,timeLimitMinutes:Number(a.time_limit_minutes??a.timeLimitMinutes??getExamConfig(examId)?.timeMinutes??0)};
+  if(!examSession.examId||examSession.examId!==examId)examSession={examId,currentQ:examNumbers(examId)[0],answers:clone(a.answers||{}),attemptId:a.id,startedAt:a.started_at||a.startedAt,timeLimitMinutes:Number(a.time_limit_minutes??a.timeLimitMinutes??getExamConfig(examId)?.timeMinutes??0)};
+  const numbers=examNumbers(examId);
   const q=examSession.currentQ,meta=ex.questions[String(q)],answered=Object.keys(examSession.answers).length;
-  return `<div class="exam-question-shell"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><div><button class="btn btn-ghost btn-sm" onclick="navigate('student-simulados')">← Sair da prova</button><div class="display" style="font-size:21px;font-weight:600;margin-top:9px;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);">${answered}/20 respondidas</div></div><div id="exam-timer" class="timer-box">--:--</div></div><div class="question-nav" style="margin-bottom:14px;">${Array.from({length:20},(_,i)=>21+i).map(n=>`<button class="question-pill ${examSession.answers[String(n)]?'answered':''} ${n===q?'current':''}" onclick="goExamQuestion(${n})">${n}</button>`).join('')}</div>${meta.context?`<img class="exam-context-img" src="${v842Esc(meta.context)}" alt="Texto ou gráfico de apoio para a questão ${q}">`:''}<img class="exam-question-img" src="${v842Esc(meta.image)}" alt="Questão ${q} do simulado ${v842Esc(ex.year)}"><div style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:9px;margin-top:14px;">${['A','B','C','D'].map(opt=>`<label class="exam-option ${examSession.answers[String(q)]===opt?'selected':''}"><input type="radio" name="answer" value="${v842Esc(opt)}" ${examSession.answers[String(q)]===opt?'checked':''} onchange="setExamAnswer(${q},${handlerString(opt)})"><b>${v842Esc(opt)})</b> Marcar alternativa ${v842Esc(opt)}</label>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;"><button class="btn btn-ghost" ${q===21?'disabled':''} onclick="goExamQuestion(${q-1})">← Anterior</button>${q<40?`<button class="btn btn-primary" onclick="goExamQuestion(${q+1})">Próxima →</button>`:`<button class="btn btn-primary" onclick="confirmSubmitExam()">Finalizar simulado</button>`}</div>${q<40?`<div style="text-align:right;margin-top:9px;"><button class="btn btn-ghost btn-sm" onclick="confirmSubmitExam()">Finalizar agora</button></div>`:''}</div>`;
+  return `<div class="exam-question-shell"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><div><button class="btn btn-ghost btn-sm" onclick="navigate('student-simulados')">← Sair da prova</button><div class="display" style="font-size:21px;font-weight:600;margin-top:9px;">${v842Esc(ex.title)}</div><div style="font-size:12.5px;color:var(--text-soft);">${answered}/${numbers.length} respondidas</div></div><div id="exam-timer" class="timer-box">--:--</div></div><div class="question-nav" style="margin-bottom:14px;">${numbers.map(n=>`<button class="question-pill ${examSession.answers[String(n)]?'answered':''} ${n===q?'current':''}" onclick="goExamQuestion(${n})">${n}</button>`).join('')}</div>${meta.context?`<img class="exam-context-img" src="${v842Esc(meta.context)}" alt="Texto ou gráfico de apoio para a questão ${q}">`:''}<img class="exam-question-img" src="${v842Esc(meta.image)}" alt="Questão ${q} do simulado ${v842Esc(ex.year)}"><div style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:9px;margin-top:14px;">${['A','B','C','D'].map(opt=>`<label class="exam-option ${examSession.answers[String(q)]===opt?'selected':''}"><input type="radio" name="answer" value="${v842Esc(opt)}" ${examSession.answers[String(q)]===opt?'checked':''} onchange="setExamAnswer(${q},${handlerString(opt)})"><b>${v842Esc(opt)})</b> Marcar alternativa ${v842Esc(opt)}</label>`).join('')}</div><div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;"><button class="btn btn-ghost" ${q===numbers[0]?'disabled':''} onclick="goExamQuestion(${numbers[numbers.indexOf(q)-1]})">← Anterior</button>${q!==numbers.at(-1)?`<button class="btn btn-primary" onclick="goExamQuestion(${numbers[numbers.indexOf(q)+1]})">Próxima →</button>`:`<button class="btn btn-primary" onclick="confirmSubmitExam()">Finalizar simulado</button>`}</div>${q!==numbers.at(-1)?`<div style="text-align:right;margin-top:9px;"><button class="btn btn-ghost btn-sm" onclick="confirmSubmitExam()">Finalizar agora</button></div>`:''}</div>`;
 }
-function goExamQuestion(q){if(q<21||q>40)return;examSession.currentQ=q;render();window.scrollTo(0,0);}
-async function setExamAnswer(q,opt){examSession.answers[String(q)]=opt;if(storageMode==='cloud'){const {error}=await supabaseClient.rpc('save_simulado_draft',{p_exam_id:examSession.examId,p_answers:examSession.answers});if(error)console.error(error);}else{const a=currentAttempt();if(a){a.answers=clone(examSession.answers);await saveState();}}render();}
-function confirmSubmitExam(){const missing=20-Object.keys(examSession.answers).length;confirmAction(missing?`Ainda faltam ${missing} questão(ões). Deseja finalizar mesmo assim?`:'Finalizar o simulado agora?',()=>submitStudentExam(false));}
+function goExamQuestion(q){if(!examNumbers(examSession.examId).includes(q))return;examSession.currentQ=q;render();window.scrollTo(0,0);}
+async function setExamAnswer(q,opt){
+  const session=examSession;
+  if(examSubmitting||session.expired||(remainingSeconds()??1)<=0)return;
+  session.answers[String(q)]=opt;
+  const answers=clone(session.answers);
+  session.pending=(session.pending||Promise.resolve()).then(async()=>{
+    if(storageMode==='cloud'){
+      const {error}=await supabaseClient.rpc('save_simulado_draft',{p_exam_id:session.examId,p_answers:answers});
+      if(error)throw error;
+    }else{
+      const a=myAttempts().find(x=>x.id===session.attemptId);
+      if(a){a.answers=answers;await saveState();}
+    }
+  }).catch(()=>toast('Falha ao salvar a resposta. Confira sua conexão.'));
+  if(examSession===session)render();
+}
+function confirmSubmitExam(){const missing=examNumbers(examSession.examId).filter(q=>!examSession.answers[q]).length;confirmAction(missing?`Ainda faltam ${missing} questão(ões). Deseja finalizar mesmo assim?`:'Finalizar o simulado agora?',()=>submitStudentExam(false));}
 let examSubmitting=false;
 async function submitStudentExam(auto=false){
   if(examSubmitting) return;
   examSubmitting=true;
   stopExamTimer();let result=null;
+  try{
+  await examSession.pending;
   if(storageMode==='cloud'){
-    const {data,error}=await supabaseClient.rpc('submit_simulado',{p_exam_id:examSession.examId,p_answers:examSession.answers});if(error){examSubmitting=false;toast('Erro ao finalizar: '+error.message);startExamTimer();return;}result=Array.isArray(data)?data[0]:data;await refreshStudentAttempts();await refreshStudentRank();
+    const {data,error}=await supabaseClient.rpc('submit_simulado',{p_exam_id:examSession.examId,p_answers:examSession.answers});if(error?.message==='SIMULADO_PRAZO_ENCERRADO'){
+      await refreshStudentAttempts();
+      const saved=myInProgressAttempt(examSession.examId);
+      if(!saved)throw Error('Tentativa indisponível');
+      examSession.answers=clone(saved.answers||{});examSession.expired=true;
+      render();toast('Prazo encerrado. Confira as respostas recebidas pelo servidor e toque em Finalizar.');return;
+    }
+    if(error)throw error;
+    result=Array.isArray(data)?data[0]:data;
+    try{await refreshStudentAttempts();await refreshStudentRank();}catch{toast('Resultado recebido. Atualize o painel para consultar a nota.');}
   }else{
-    const a=currentAttempt();if(!a)return;const key=(window.LOCAL_ANSWER_KEYS||{})[examSession.examId];a.answers=clone(examSession.answers);a.elapsedSec=Math.max(0,Math.floor((Date.now()-new Date(a.startedAt).getTime())/1000));a.submittedAt=new Date().toISOString();a.status='submitted';a.totalQuestions=20;
-    if(key){let c=0;for(let q=21;q<=40;q++){const k=key[String(q)];if(k==='X'||examSession.answers[String(q)]===k)c++;}a.correctCount=c;a.scorePercent=c/20*100;result=a;}else{a.correctCount=0;a.scorePercent=0;a.gradingUnavailable=true;result=a;}
-    await saveState();STUDENT_ATTEMPTS=STATE.simuladoAttempts.filter(x=>attemptStudentId(x)===currentStudentId);rankCache=computeLocalStudentRank(currentStudentId);
+    const a=currentAttempt();if(!a)throw Error('Tentativa indisponível');const before={...a};const key=(window.LOCAL_ANSWER_KEYS||{})[examSession.examId];a.answers=clone(examSession.answers);a.elapsedSec=Math.max(0,Math.floor((Date.now()-new Date(a.startedAt).getTime())/1000));a.submittedAt=new Date().toISOString();a.status='submitted';a.totalQuestions=examNumbers(examSession.examId).length;
+    if(key){let c=0;for(const q of examNumbers(examSession.examId)){const k=key[String(q)];if(k==='X'||examSession.answers[String(q)]===k)c++;}a.correctCount=c;a.scorePercent=c/a.totalQuestions*100;result=a;}else{a.correctCount=0;a.scorePercent=0;a.gradingUnavailable=true;result=a;}
+    if(!await saveState()){for(const k of Object.keys(a))if(!(k in before))delete a[k];Object.assign(a,before);return;}STUDENT_ATTEMPTS=STATE.simuladoAttempts.filter(x=>attemptStudentId(x)===currentStudentId);rankCache=computeLocalStudentRank(currentStudentId);
   }
   examSession={examId:null,currentQ:21,answers:{},attemptId:null,startedAt:null,timeLimitMinutes:0};
-  examSubmitting=false;
   toast(auto?'Tempo encerrado · simulado finalizado':'Simulado finalizado');
   navigate('student-simulados');
+  }catch(e){toast('Falha ao finalizar. Tente novamente: '+(e.message||e));if(remainingSeconds()>0)startExamTimer();}
+  finally{examSubmitting=false;}
 }
-function remainingSeconds(){if(!examSession.timeLimitMinutes)return null;const end=new Date(examSession.startedAt).getTime()+examSession.timeLimitMinutes*60000;return Math.ceil((end-Date.now())/1000);}
-function startExamTimer(){stopExamTimer();const tick=()=>{const el=document.getElementById('exam-timer');if(!el)return;const rem=remainingSeconds();if(rem===null){el.textContent='Sem limite';return;}if(rem<=0){el.textContent='00:00';stopExamTimer();submitStudentExam(true);return;}const m=Math.floor(rem/60),s=rem%60;el.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;if(rem<=300)el.style.background='var(--red)';};tick();examTimerHandle=setInterval(tick,1000);}
+function remainingSeconds(){if(examSession.expired)return 0;if(!examSession.timeLimitMinutes)return null;const end=new Date(examSession.startedAt).getTime()+examSession.timeLimitMinutes*60000;const now=Date.now();if(examSession.deadline==null)examSession.deadline=performance.now()+end-now;return Math.ceil(Math.min(end-now,examSession.deadline-performance.now())/1000);}
+function startExamTimer(){stopExamTimer();const tick=()=>{const el=document.getElementById('exam-timer');if(!el)return;const rem=remainingSeconds();if(rem===null){el.textContent='Sem limite';return;}if(rem<=0){el.textContent='00:00';stopExamTimer();if(!examSession.expired){examSession.expired=true;submitStudentExam(true);}return;}const m=Math.floor(rem/60),s=rem%60;el.textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;if(rem<=300)el.style.background='var(--red)';};examTimerHandle=setInterval(tick,1000);tick();}
 function stopExamTimer(){if(examTimerHandle){clearInterval(examTimerHandle);examTimerHandle=null;}}
 
 /* ----- Configurações v3 ----- */
@@ -3213,14 +3267,6 @@ updateStorageStatus=function(){
     return __v6DeleteContentItem(folderId,itemId);
   };
 
-  const __v6DeleteFolder=deleteFolder;
-  deleteFolder=async function(id){
-    ensureStudentPlanState();
-    const f=(STATE.folders||[]).find(x=>x.id===id);
-    const ids=f?(f.contents||[]).map(c=>c.id):[];
-    Object.values(STATE[V6_PLAN_KEY]).forEach(p=>{ if(p&&typeof p==='object') ids.forEach(cid=>delete p[cid]); });
-    return __v6DeleteFolder(id);
-  };
 })();
 </script>
 
@@ -3286,8 +3332,8 @@ updateStorageStatus=function(){
     ${cats.length?`<div class="fc-category-grid">${cats.map(c=>{
       const count=(c.decks||[]).reduce((n,d)=>n+deckCardCount(d),0);
       return `<div class="card" style="padding:17px;">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;"><div><div class="display" style="font-size:19px;font-weight:600;">${fcEsc(c.name)}</div><div style="font-size:12px;color:var(--text-soft);margin-top:3px;">${(c.decks||[]).length} tema${(c.decks||[]).length===1?'':'s'} · ${count} card${count===1?'':'s'}</div></div><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm" onclick="openFlashCategoryForm(${handlerString(c.id)})">${icon('edit')}</button><button class="btn btn-danger btn-sm" onclick="deleteFlashCategory(${handlerString(c.id)})">${icon('trash')}</button></div></div>
-        <div>${(c.decks||[]).map(d=>`<div class="fc-deck-row"><div style="min-width:0;"><div style="font-weight:700;font-size:13.5px;">${fcEsc(d.name)}</div><div style="font-size:11.5px;color:var(--text-soft);margin-top:3px;">${deckCardCount(d)} cards ${d.type==='auto_tabuada_1_10'?'· <span class="badge badge-gold">Automático 1–10</span>':''}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;"><button class="btn btn-primary btn-sm" onclick="openTeacherFlashDeck(${handlerString(c.id)},${handlerString(d.id)})">Abrir</button>${d.type==='manual'?`<button class="btn btn-ghost btn-sm" onclick="openFlashDeckForm(${handlerString(c.id)},${handlerString(d.id)})">${icon('edit')}</button>`:''}<button class="btn btn-danger btn-sm" onclick="deleteFlashDeck(${handlerString(c.id)},${handlerString(d.id)})">${icon('trash')}</button></div></div>`).join('')||'<div style="font-size:13px;color:var(--text-soft);padding:10px 0;">Nenhum tema criado.</div>'}</div>
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;"><div><div class="display" style="font-size:19px;font-weight:600;">${fcEsc(c.name)}</div><div style="font-size:12px;color:var(--text-soft);margin-top:3px;">${(c.decks||[]).length} tema${(c.decks||[]).length===1?'':'s'} · ${count} card${count===1?'':'s'}</div></div><div style="display:flex;gap:5px;"><button aria-label="Editar categoria" class="btn btn-ghost btn-sm" onclick="openFlashCategoryForm(${handlerString(c.id)})">${icon('edit')}</button><button aria-label="Excluir categoria" class="btn btn-danger btn-sm" onclick="deleteFlashCategory(${handlerString(c.id)})">${icon('trash')}</button></div></div>
+        <div>${(c.decks||[]).map(d=>`<div class="fc-deck-row"><div style="min-width:0;"><div style="font-weight:700;font-size:13.5px;">${fcEsc(d.name)}</div><div style="font-size:11.5px;color:var(--text-soft);margin-top:3px;">${deckCardCount(d)} cards ${d.type==='auto_tabuada_1_10'?'· <span class="badge badge-gold">Automático 1–10</span>':''}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;"><button class="btn btn-primary btn-sm" onclick="openTeacherFlashDeck(${handlerString(c.id)},${handlerString(d.id)})">Abrir</button>${d.type==='manual'?`<button aria-label="Editar baralho" class="btn btn-ghost btn-sm" onclick="openFlashDeckForm(${handlerString(c.id)},${handlerString(d.id)})">${icon('edit')}</button>`:''}<button aria-label="Excluir baralho" class="btn btn-danger btn-sm" onclick="deleteFlashDeck(${handlerString(c.id)},${handlerString(d.id)})">${icon('trash')}</button></div></div>`).join('')||'<div style="font-size:13px;color:var(--text-soft);padding:10px 0;">Nenhum tema criado.</div>'}</div>
         <button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="openFlashDeckForm(${handlerString(c.id)})">+ Novo tema/baralho</button>
       </div>`}).join('')}</div>`:emptyState('folder','Nenhum flashcard','Crie um conteúdo e depois adicione temas/baralhos.')}`;
   };
@@ -3762,7 +3808,7 @@ updateStorageStatus=function(){
   }
   window.tryLogin=async function(){
     if(hasSupabaseConfig()&&!supabaseClient){setLoginError("Não foi possível iniciar o Supabase. Verifique a conexão e reabra o aplicativo.");return;}
-    await authenticate();
+    try{await authenticate();}catch(e){setLoginError(e.message||'Falha ao carregar o painel.');return;}
     if(document.getElementById('app')?.style.display==='flex'){
       saveLoginMemory();
     }
@@ -5155,7 +5201,7 @@ function apPerformanceView(){let mins=AP.activities.reduce((s,a)=>s+(+a.duration
       <div class="card" style="padding:20px;">
         <div style="font-weight:600;margin-bottom:12px;">Segurança da conta</div>
         <label class="field-label">Nova senha</label>
-        <input id="new-pass" type="password" placeholder="Digite a nova senha" style="margin-bottom:12px;">
+        <input id="new-pass" aria-label="Nova senha" type="password" placeholder="Digite a nova senha" style="margin-bottom:12px;">
         <button class="btn btn-primary btn-sm" onclick="changePassword()">Alterar senha</button>
         <div style="font-size:11.5px;color:var(--text-soft);margin-top:9px;">
           A senha deve ter pelo menos 6 caracteres.

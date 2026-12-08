@@ -1,5 +1,5 @@
 /* Studio Matemática — cache básico do app shell para PWA. */
-const CACHE_NAME = 'studio-matematica-shell-v5';
+const CACHE_NAME = 'studio-matematica-shell-v6';
 const APP_SHELL = [
   './index.html', './vendor/supabase-2.49.8.js', './vendor/591.supabase.js',
   './manifest.webmanifest',
