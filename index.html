@@ -2545,7 +2545,7 @@ let STUDENT_PORTAL=null;
 let STUDENT_ATTEMPTS=[];
 let CLOUD_ATTEMPTS=[];
 let CLOUD_ANSWER_KEYS={};
-let examSession={examId:null,currentQ:21,answers:{},attemptId:null,startedAt:null,timeLimitMinutes:0};
+let examSession={examId:null,currentQ:null,answers:{},attemptId:null,startedAt:null,timeLimitMinutes:0};
 let examTimerHandle=null;
 let rankCache=null;
 
@@ -2793,7 +2793,7 @@ function viewExamResultsTeacher(examId){
   return `<div style="margin-bottom:8px;"><span class="clickable" style="font-size:13px;color:var(--text-soft);" onclick="currentParam=null;render()">← Simulados</span></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 18px;"><div><div class="display" style="font-size:23px;font-weight:600;">${v842Esc(ex.title)}</div><div style="font-size:13px;color:var(--text-soft);">Resultados dos alunos</div></div><button class="btn btn-ghost btn-sm" onclick="openTeacherExamPreview(${handlerString(examId)},21)">👁 Ver prova e gabarito</button></div>${attempts.length?`<div class="card" style="padding:18px;overflow-x:auto;"><div style="min-width:650px;">${attempts.map((a,i)=>{const s=studentById(attemptStudentId(a));return `<div style="display:grid;grid-template-columns:1fr 90px 90px 110px 110px;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);"><div><b>${v842Esc(s?.name||'Aluno')}</b><div style="font-size:11.5px;color:var(--text-soft);">${v842Esc(s?.grade||'')}</div></div><div class="mono">${attemptCorrect(a)}/${attemptTotal(a)}</div><div class="mono" style="font-weight:700;">${attemptPercent(a).toFixed(1)}%</div><div style="font-size:12px;">${formatDuration(attemptElapsed(a))}</div><div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-sm" onclick="openAttemptDetail(${handlerString(a.id)})">Ver</button><button class="btn btn-danger btn-sm" onclick="confirmAction('Liberar uma nova tentativa para este aluno? A tentativa atual será apagada.',()=>resetAttempt(${handlerString(a.id)}))">↻</button></div></div>`}).join('')}</div></div>`:emptyState('exam','Nenhum resultado','Nenhum aluno concluiu este simulado ainda.')}`;
 }
 function teacherKeyFor(examId){return storageMode==='cloud'?CLOUD_ANSWER_KEYS[examId]:(window.LOCAL_ANSWER_KEYS||{})[examId];}
-function openTeacherExamPreview(examId,q=21){
+function openTeacherExamPreview(examId,q=null){
   if(currentRole!=='teacher'){toast('Apenas a professora pode visualizar o gabarito.');return;}
   const ex=EXAM_BY_ID[examId];if(!ex)return;
   const numbers=examNumbers(examId);q=numbers.includes(Number(q))?Number(q):numbers[0];
@@ -3000,7 +3000,7 @@ async function submitStudentExam(auto=false){
     if(key){let c=0;for(const q of examNumbers(examSession.examId)){const k=key[String(q)];if(k==='X'||examSession.answers[String(q)]===k)c++;}a.correctCount=c;a.scorePercent=c/a.totalQuestions*100;result=a;}else{a.correctCount=0;a.scorePercent=0;a.gradingUnavailable=true;result=a;}
     if(!await saveState()){for(const k of Object.keys(a))if(!(k in before))delete a[k];Object.assign(a,before);return;}STUDENT_ATTEMPTS=STATE.simuladoAttempts.filter(x=>attemptStudentId(x)===currentStudentId);rankCache=computeLocalStudentRank(currentStudentId);
   }
-  examSession={examId:null,currentQ:21,answers:{},attemptId:null,startedAt:null,timeLimitMinutes:0};
+  examSession={examId:null,currentQ:null,answers:{},attemptId:null,startedAt:null,timeLimitMinutes:0};
   toast(auto?'Tempo encerrado · simulado finalizado':'Simulado finalizado');
   navigate('student-simulados');
   }catch(e){toast('Falha ao finalizar. Tente novamente: '+(e.message||e));if(remainingSeconds()>0)startExamTimer();}
