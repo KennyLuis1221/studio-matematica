@@ -38,7 +38,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const fresh = await fetch(request);
+        const fresh = await fetch(request, {cache: 'no-store'});
         if (fresh.ok && fresh.headers.get('content-type')?.includes('text/html')) {
           try { await cache.put('./index.html', fresh.clone()); }
           catch (error) { console.warn('Studio: falha ao atualizar a página offline', error.name); }
