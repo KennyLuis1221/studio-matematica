@@ -42,3 +42,7 @@ O arquivo principal se chama `index.html`, então o GitHub Pages consegue abrir 
 - O CSS e o JavaScript estão embutidos no `index.html`; por isso, não há pastas `css/` e `js/` separadas nesta versão.
 - O cache do service worker ajuda a abrir a estrutura do site offline após a primeira visita, mas funções que dependem de internet, CDN ou Supabase continuam precisando de conexão.
 - Se configurar Supabase ou outros serviços, não publique chaves secretas de servidor neste repositório. Use apenas as credenciais públicas apropriadas para aplicações web e as políticas de segurança do serviço.
+
+## Arquivos da aplicação
+
+Publique também `vendor/` (Supabase e fontes locais) e `exams/` (recursos das provas). O navegador guarda as imagens de prova quando são abertas. Para usar uma imagem offline, abra-a antes com conexão. A pasta `supabase/` contém SQL para o banco. Publicar o site não aplica as migrações.
